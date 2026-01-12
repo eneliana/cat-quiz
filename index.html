@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>고양이 영단어 퀴즈</title>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --primary: #6c5ce7;
+            --success: #00b894;
+            --error: #d63031;
+        }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .lives { color: var(--error); font-size: 1.2rem; }
+        .score { color: var(--primary); }
+
+        #word-display {
+            font-size: 2.3rem;
+            font-weight: 800;
+            margin: 20px 0;
+            color: #2d3436;
+            min-height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            word-break: break-all;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2rem;
+            border: 2px solid #eee;
+            border-radius: 15px;
+            box-sizing: border-box;
+            text-align: center;
+            outline: none;
+            margin-bottom: 15px;
+        }
+        input:focus { border-color: var(--primary); }
+
+        /* 정답 확인 버튼 스타일 */
+        .btn-check {
+            width: 100%;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 0 #5849c4;
+            transition: all 0.1s;
+        }
+        .btn-check:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #5849c4;
+        }
+
+        #cat-collection {
+            min-height: 40px;
+            margin-top: 15px;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        #feedback {
+            height: 25px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .correct { color: var(--success); }
+        .wrong { color: var(--error); }
+
+        .screen { display: none; }
+        .active { display: block; }
+        
+        .btn-main {
+            background: var(--primary);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="main-screen" class="screen active">
+        <h1>🐱 고양이 단어 퀴즈</h1>
+        <p>10개를 맞출 때마다 고양이를 입양해요!</p>
+        <button class="btn-main" onclick="startGame()">게임 시작하기</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="status-bar">
+            <div class="lives" id="lives-display">❤️❤️❤️</div>
+            <div class="score">점수: <span id="score-display">0</span></div>
+        </div>
+        
+        <div id="word-display">Word</div>
+        <input type="text" id="answer-input" placeholder="뜻을 입력하세요" autocomplete="off">
+        
+        <button class="btn-check" onclick="checkAnswer()">정답 확인</button>
+        
+        <div id="feedback"></div>
+        <div id="cat-collection"></div>
+    </div>
+
+    <div id="over-screen" class="screen">
+        <h1>Game Over</h1>
+        <p id="final-result"></p>
+        <button class="btn-main" onclick="location.reload()">처음으로 돌아가기</button>
+    </div>
+</div>
+
+<script>
+    // 단어 데이터 (내용이 길어 이전 답변의 단어들을 이 부분에 복사해서 넣으시면 됩니다)
+    const rawData = [
+        ["serve as", "의 역할을 하다"], ["synthetic", "종합의, 합성의"], ["be guaranteed to", "보장되다"],
+        ["in conjunction with", "~와 함께"], ["Compassion", "연민"], ["alignment", "정렬"],
+        ["in case of", "~의 경우"], ["on behalf of", "~ 대신에"], ["give A B", "A에게 B를 주다"],
+        ["Critics gave the new play outstanding reviews.", "비평가들은 그 새로운 연극에 뛰어난 평가를 주었다"],
+        ["Medical Association", "의료 협회"], ["morale", "사기, 의욕"], ["has been", "is"],
+        ["assign", "배정하다"], ["acknowledge", "인정하다"], ["engage", "끌어들이다"],
+        ["as well as", "게다가"], ["either A or B / both A and B", "either A or B / both A and B"],
+        ["intentionally", "의도적으로"], ["indicate", "지시하다"], ["nevertheless", "but, 접속부사"],
+        ["among", "~사이에"], ["concerning", "~에 관해"], ["propped", "받쳐진"],
+        ["trim", "다듬다"], ["rake", "갈퀴"], ["stroll", "거닐다, 산책하다"], ["aisle", "통로"],
+        ["lid", "뚜껑"], ["inspect", "보다"], ["examine", "보다"], ["bow", "인사하다"],
+        ["mop", "대걸레, 대걸레로 닦다"], ["scrub", "문지르다"], ["wait on", "시중들다"],
+        ["garment", "의복"], ["carton", "상자"], ["tap water", "수돗물"], ["stool", "의자"],
+        ["easel", "칠판대"], ["kettle", "주전자"], ["jot down", "적다"], ["rinse", "헹구다"],
+        ["sip", "홀짝이다"], ["border", "접하다, 경계"], ["polish", "닦다"], ["sort", "분류"],
+        ["cast", "드리우다"], ["hard hat", "안전모"], ["lamppost", "가로등"], ["side by side", "나란히"],
+        ["scaffolding", "비계"], ["ramp", "경사로"], ["traffic cone", "삼각대"], ["erect", "세우다, 건립하다"],
+        ["oar", "노"], ["awning", "천막"], ["debris", "쓰레기"], ["barn", "헛간"],
+        ["pruning", "가지치기하다"], ["litter", "쓰레기"], ["appraisal", "평가"], ["bid", "입찰"],
+        ["postage", "우편요금"], ["instrument", "기구, 악기"], ["portrait", "초상화"],
+        ["creditor", "채권자"], ["usher", "안내원"], ["affiliation", "제휴"], ["rally", "경주"],
+        ["scoop", "주걱, 특종"], ["repository", "저장소"], ["intervention", "중재"], ["curb", "억제"],
+        ["enactment", "입법"], ["immensity", "거대"], ["privatization", "민영화"], ["incline", "경사"],
+        ["severance pay", "퇴직금"], ["consignment", "탁송"], ["petition", "탄원서"],
+        ["itinerary", "여행 일정"], ["proposal", "제안"], ["negligence", "부주의"], ["deficit", "적자"],
+        ["signature", "서명"], ["amenity", "편의시설"], ["courier", "택배 배달원"], ["contingency", "비상상황"],
+        ["prosperity", "번영"], ["recession", "불황"], ["stagnation", "침체"], ["indicator", "지표"],
+        ["volatility", "변동성"], ["brisk", "활기찬"], ["sluggish", "부진한"], ["dwindle", "줄어들다"],
+        ["deteriorate", "악화되다"], ["flourish", "번창하다"], ["subordinate", "부하직원"],
+        ["disruption", "중단"], ["acquisition", "인수, 습득"], ["assortment", "다양함"],
+        ["pension", "연금"], ["novel", "새로운"], ["depot", "저장소"], ["predecessor", "전임자"],
+        ["arbitration", "중재"], ["default", "불이행"], ["nuisance", "골칫거리"], ["blemish", "결점, 흠"],
+        ["dignitary", "고위 인사"], ["forgery", "위조"], ["confiscation", "몰수"],
+        ["policy holder", "보험 계약자"], ["barter", "물물교환"], ["peddler", "행상인"],
+        ["facade", "정면"], ["synthesis", "종합, 합성"], ["flock", "무리, 떼"], ["redemption", "변제"],
+        ["exposure", "노출"], ["fine", "벌금"], ["adversity", "역경"], ["discretion", "신중함, 재량권"],
+        ["redeem", "바꾸다"], ["conceive", "구상하다"], ["assess", "평가하다"], ["complement", "보완하다"],
+        ["undersell", "~보다 싸게 팔다"], ["outsell", "~보다 많이 팔다"], ["rebate", "환불해주다"],
+        ["single out", "선별하다"], ["vaccinate", "예방접종하다"], ["illustrate", "설명하다"],
+        ["stream", "연속적으로 전송하다"], ["depict", "묘사하다"], ["dispatch", "발송하다"],
+        ["allot", "할당하다"], ["inaugurate", "개시하다"], ["embark on", "착수하다"],
+        ["cease", "그치다, 그만두다"], ["refurbish", "재단장하다"], ["disperser", "흩어지다"],
+        ["stipulate", "명시하다"], ["rectify", "바로잡다"], ["rave", "격찬하다"],
+        ["intrigue", "흥미를 돋우다"], ["allure", "꾀다, 유혹하다"], ["preclude", "방지하다"],
+        ["liquidate", "청산하다"], ["consultation", "상담, 진료"], ["commence", "시작하다"],
+        ["take her place", "그녀의 자리를 대신하다"], ["alumni association", "동창회"],
+        ["plaque", "명판"], ["take place", "일어나다"], ["alumni", "졸업생"],
+        ["it will all work out", "모든 것이 잘 되다"], ["consent", "동의"], ["constraint", "제한"],
+        ["headquarters", "본사"], ["transaction", "거래"], ["delegate", "대표"], ["succession", "연속"],
+        ["amendment", "수정"], ["subsidiary", "자회사"], ["aid", "지원"], ["profession", "직업"],
+        ["lawsuit", "고소"], ["diploma", "졸업장"], ["prerequisite", "필수조건"], ["aptitude", "적성"],
+        ["oversight", "실수"], ["probationer", "견습생"], ["strife", "갈등"], ["infringement", "침해"],
+        ["deviation", "탈선"], ["increment", "증가"], ["proponent", "지지자"], ["ballot", "투표용지"],
+        ["residue", "나머지"], ["bond", "유대, 채권"], ["ambience", "환경, 분위기"], ["discrepancy", "불일치"],
+        ["aspiration", "열망"], ["description", "기술"], ["initiative", "계획"], ["proceeds", "수익금"],
+        ["audit", "회계 감사"], ["lingering", "질질 끄는"], ["substantial", "상당한"], ["informative", "유익한"],
+        ["outright", "명쾌한"], ["established", "자리를 잡은"], ["unwavering", "변함없는"],
+        ["contingent", "우발적인"], ["exquisite", "정교한"], ["impeccable", "흠 잡을 데 없는"],
+        ["preliminary", "예비의"], ["picturesque", "그림 같은"], ["consecutive", "연속적인"],
+        ["stringent", "엄격한"], ["exemplary", "모범적인"], ["feasible", "실행 가능한"],
+        ["pertinent", "관련 있는"], ["faithful", "충실한"], ["industrious", "근면한"],
+        ["orderly", "정돈된"], ["amusing", "즐거운"], ["factual", "사실의"], ["tender", "부드러운"],
+        ["assertive", "독단적인"], ["exaggerated", "과장된"], ["lavish", "풍성한"], ["unrivaled", "경쟁자가 없는"],
+        ["succeeding", "이어지는"], ["excessive", "과도한"], ["dense", "밀집한"], ["integral", "필수적인"],
+        ["prominent", "탁월한"], ["securely", "단단히"], ["thoroughly", "철저히"], ["persistently", "지속적으로"],
+        ["inadvertently", "우연히"], ["adversely", "부정적으로"], ["prominently", "눈에 띄게"],
+        ["customarily", "일반적으로"], ["neatly", "단정하게"], ["severely", "심하게"], ["somewhat", "다소"],
+        ["regrettably", "유감스럽게도"], ["vastly", "대단히"], ["unbearably", "참을 수 없게"],
+        ["cordially", "진심으로"], ["discreetly", "분별 있게"], ["boldly", "대담하게"],
+        ["involuntarily", "본의 아니게"], ["sparsely", "희박하게"], ["allegedly", "주장하는 바에 따르면"],
+        ["solely", "오로지"], ["virtually", "사실상"], ["preferably", "가급적이면"], ["closely", "면밀하게"],
+        ["respectively", "각각"], ["meticulously", "꼼꼼하게"], ["unanimously", "만장일치로"],
+        ["hastily", "급히"], ["voluntarily", "자발적으로"], ["diligently", "부지런히"],
+        ["substantially", "상당히"], ["reluctantly", "마지못해"], ["persuasively", "설득력 있게"], ["utterly", "완전히"],
+        ["attendee", "참석자"], ["applause", "박수"], ["nominate", "임명하다"], ["outdated", "구식의"],
+        ["prestigious", "명성 있는"], ["enthusiastic", "열광적인"], ["furnishings", "가구, 비품"],
+        ["usage", "사용"], ["pass on", "전달하다"], ["power outage", "정전"], ["fill in for", "~을 대신하다"],
+        ["wrap up", "마무리 짓다"], ["deter", "단념시키다"], ["hassle", "성가신 일"], ["reissue", "재발급하다"],
+        ["delectable", "아주 맛있는"], ["conductor", "안내원, 차장"], ["as a courtesy", "예의상"],
+        ["to that end", "그러한 목적을 위해"], ["breakdown", "명세서"], ["set apart", "구별하다"],
+        ["detour", "우회로"], ["debut", "데뷔"], ["commercial break", "광고 시간"], ["acquaintance", "지인"],
+        ["stumble on", "우연히 발견하다"], ["word-of-mouth", "구두의"], ["counteroffer", "대안"],
+        ["one-of-a-kind", "특별한"], ["emerging", "신흥의"], ["untimely", "때 이른"], ["federal", "연방의"],
+        ["controversy", "논란"], ["autobiography", "자서전"], ["proprietor", "소유주"], ["quota", "할당량"],
+        ["track", "추적하다"], ["district", "지역"], ["fleet", "무리"], ["historic", "역사상 중요한"],
+        ["historical", "역사와 관련된"], ["warehouse", "창고"], ["intact", "원래대로의"],
+        ["off-peak", "비수기의"], ["pottery", "도자기"], ["play", "연극"], ["trait", "특성"],
+        ["persuade", "설득하다"], ["wellness", "건강"], ["get a better sense of", "잘 이해하다"],
+        ["mural", "벽화"], ["artisan", "장인"], ["irrigation", "관개"], ["advance sales", "사전 판매"],
+        ["intake", "섭취"], ["rehabilitation", "재활"], ["pitch", "광고, 홍보"], ["obstruct", "방해하다"],
+        ["alleviate", "완화시키다"], ["mediate", "해결하다"], ["reconcile", "화해시키다"],
+        ["render", "주다, 되게 하다"], ["correspond", "일치하다"], ["out of order", "고장 난"],
+        ["pale", "연한, 옅은"], ["inn", "호텔"], ["wing", "부속 건물"], ["ballroom", "연회장"],
+        ["assorted", "갖은"], ["desperate", "간절히 필요로 하는"], ["by any chance", "혹시라도"],
+        ["in installments", "할부로"], ["template", "견본"], ["counselor", "상담사"], ["errand", "심부름"],
+        ["glitch", "작은 문제"], ["wardrobe", "의상"], ["furnace", "보일러"], ["janitor", "수위, 관리인"],
+        ["perimeter", "주위, 둘레"], ["pavilion", "부속 건물"], ["hands-on", "직접 해 보는"],
+        ["cut back", "줄이다"], ["workload", "업무량"], ["set aside", "따로 챙겨 두다"], ["go with", "고르다"],
+        ["leave for the day", "퇴근하다"], ["tracking number", "배송조회번호"], ["tricky", "까다로운"],
+        ["resolution", "해상도"], ["top-notch", "최고의"], ["interpreter", "통역사"], ["hectic", "정신없이 바쁜"],
+        ["swipe", "긁다"], ["tailor", "재단사"], ["a bunch of", "다수의"], ["fragrance", "향수"],
+        ["swamped", "바쁜"], ["extension", "내선 번호"], ["lay off", "해고하다"], ["charity", "자선"],
+        ["keep up with", "뒤처지지 않고 따라가다"], ["luncheon", "오찬"], ["shred", "파쇄하다"],
+        ["panelist", "토론자"], ["forum", "토론회"], ["coordinator", "책임자"], ["carpool", "함께 타기"],
+        ["foresee", "예견하다"], ["waive a fee", "수수료를 면제하다"], ["devoted", "헌신하는"],
+        ["wire", "송금하다"], ["philanthropy", "자선 활동"], ["bookkeeping", "장부 기장"],
+        ["stellar", "뛰어난"], ["CV", "이력서"], ["souvenir", "기념품"], ["demonstration", "시연"],
+        ["culinary", "요리의"], ["much-anticipated", "기대를 모은"], ["transparent", "투명한"],
+        ["adequate", "적절한"], ["unattended", "방치된"], ["committed", "헌신하는"], ["abundant", "풍부한"],
+        ["tentative", "임시의"], ["lucrative", "고수익의"], ["imperative", "필수적인"], ["skeptical", "회의적인"],
+        ["versatile", "다용도의"], ["enormous", "거대한"], ["stunning", "근사한"], ["dietary", "식사의"],
+        ["imminent", "임박한"], ["mundane", "평범한"], ["custodial", "보관의"], ["on-call", "대기 중인"],
+        ["unbiased", "편견 없는"], ["marginal", "주변적인"], ["shallow", "얕은"], ["solitary", "혼자의"],
+        ["exhaustive", "철저한"], ["sheer", "순전한"], ["clerical", "사무직의"], ["pending", "임박한"],
+        ["rugged", "울퉁불퉁한"], ["indigenous", "토착의"], ["susceptible", "민감한"], ["succinct", "간결한"],
+        ["perpetual", "끊임없는"], ["premature", "시기상조의"], ["accustomed", "익숙한"], ["fiscal", "재정의"],
+        ["contrary", "반대의"], ["informal", "비공식의"], ["intensive", "집중적인"], ["prosperous", "번창하는"],
+        ["relevant", "관련된"], ["straightforward", "간단한"], ["delinquent", "연체된"], ["arbitrary", "임의의"],
+        ["immense", "거대한"], ["commendable", "칭찬할 만한"], ["resilient", "탄력 있는"], ["scarce", "부족한"],
+        ["sporadic", "산발적으로 일어나는"], ["savvy", "잘 아는"], ["palpable", "명백한"], ["bountiful", "풍부한"],
+        ["rigid", "엄격한"], ["steadfast", "확고한"], ["candid", "솔직한"], ["wary", "신중한"],
+        ["leisurely", "느긋한"], ["lax", "느슨한"], ["liability", "책임"], ["digit", "숫자"],
+        ["boardroom", "회의실"], ["time-off", "결근"], ["shareholder", "주주"], ["inclination", "경향"],
+        ["infusion", "주입"], ["procurement", "획득"], ["concierge", "안내인"], ["jeopardy", "위험"],
+        ["collateral", "담보물"], ["stagehand", "무대 담당자"], ["conjunction", "연합"], ["flair", "재능"],
+        ["concession", "양보"], ["halt", "중단"], ["hurdle", "장애"], ["fraction", "일부"],
+        ["excavation", "발굴"], ["citation", "인용"], ["strike", "파업"], ["remnant", "나머지"],
+        ["hospitality", "서비스업"], ["kickoff", "시작"], ["tenure", "재임기간"], ["queue", "줄"],
+        ["associate", "동료"], ["dismissal", "해고"], ["circumstance", "상황"], ["milestone", "획기적 사건"],
+        ["proliferation", "확산"], ["upswing", "호전"], ["debit card", "직불 카드"], ["net profit", "순이익"],
+        ["parent company", "모회사"], ["utility rate", "공공요금"], ["courteous", "예의 바른"],
+        ["prevalent", "널리 퍼진"], ["optimal", "최적의"], ["discretionary", "자유 재량의"], ["exempt", "면제된"],
+        ["adjacent", "인접한"], ["authentic", "진품인"], ["inclement", "궂은"], ["obsolete", "구식의"],
+        ["steep", "가파른"], ["modest", "겸손한"], ["vague", "애매한"], ["bilateral", "쌍방의"],
+        ["elaborate", "정교한"], ["eventful", "다사다난한"], ["intermittent", "간헐적인"], ["tedious", "지루한"],
+        ["thrifty", "검소한"], ["coherent", "일관성 있는"], ["philanthropic", "인정 많은"], ["robust", "튼튼한"],
+        ["harsh", "거친"], ["gazette", "잡지"], ["move forward", "추진하다"], ["carry out", "수행하다"],
+        ["beam", "기둥"], ["utility", "공공시설"], ["commitment", "약속"], ["consensus", "합의"],
+        ["consequently", "결과적으로"], ["breach", "위반"], ["state-of-the-art", "예술의 경지"],
+        ["habitable", "거주하기 적당한"], ["refurbish", "개장하다"], ["projection", "예상"], ["make it", "참석하다"],
+        ["proofread", "교정하다"], ["flyer", "전단"], ["banquet", "연회"], ["receptionist", "접수 담당자"],
+        ["cafeteria", "구내식당"], ["trainee", "훈련생"], ["attorney", "변호사"], ["day off", "휴가"],
+        ["sales associate", "영업 사원"], ["outsource", "위탁하다"], ["webinar", "웹 세미나"],
+        ["itemize", "항목별로 적다"], ["credential", "자격증"], ["safety drill", "안전훈련"],
+        ["segment", "부분"], ["troubleshoot", "문제 해결"], ["symposium", "토론회"], ["cubicle", "사무실"],
+        ["treasurer", "회계 담당자"], ["packing slip", "운송 전표"], ["reimburse", "환급하다"],
+        ["run out", "다 쓰다"], ["personnel", "인사과"], ["directory", "안내 책자"], ["lost and found", "분실물 보관소"],
+        ["salon", "상점"], ["envelope", "봉투"], ["stationery", "문구류"], ["dairy product", "유제품"],
+        ["prior engagement", "선약"], ["boulevard", "도로"], ["high-definition", "고화질"],
+        ["leftover", "남은 음식"], ["postage", "우편 요금"], ["fade", "희미해지다"], ["carrier", "항공사"],
+        ["choir", "합창단"], ["billboard", "옥외 광고판"], ["botanical garden", "식물원"],
+        ["shift", "교대 근무"], ["opening", "공석"], ["footage", "자료화면"], ["put together", "준비하다"],
+        ["spacious", "넓은"], ["attain", "달성하다"], ["preside over", "사회를 보다"], ["substantiate", "실증하다"],
+        ["accuse", "비난하다"], ["evacuate", "피난시키다"], ["ventilate", "환기시키다"], ["dissipate", "가시다"],
+        ["elicit", "분명히 하다"], ["scrutinize", "검사하다"], ["abstain from", "삼가다"], ["grant", "주다"],
+        ["convey", "전달하다"], ["lure", "꾀다"], ["acquaint", "숙지시키다"], ["deliberate", "심사숙고하다"],
+        ["convene", "모이다"], ["contend", "싸우다"], ["tolerate", "참다"], ["call off", "취소하다"],
+        ["cope with", "대처하다"], ["come across", "우연히 만나다"], ["make up for", "만회하다"],
+        ["cite", "인용하다"], ["stand up for", "지지하다"], ["replenish", "채우다"], ["confront", "직면하다"],
+        ["sterilize", "소독하다"], ["esteem", "존중하다"], ["relegate", "맡기다"], ["condense", "간추리다"],
+        ["abide by", "준수하다"], ["offend", "불쾌감을 주다"], ["disembark", "내리다"], ["confer", "수여하다"],
+        ["engrave", "새겨넣다"], ["take apart", "분해하다"], ["harness", "이용하다"], ["waive", "포기하다"],
+        ["overhaul", "점검하다"], ["yield", "산출하다"], ["revert", "되돌아가다"], ["relinquish", "포기하다"],
+        ["affix", "붙이다"], ["encompass", "포함하다"], ["hinder", "방해하다"], ["compose", "작곡하다"],
+        ["outpace", "앞지르다"], ["meditate", "꾀하다"], ["prop", "지지하다"], ["succumb to", "굴복하다"],
+        ["fabricate", "날조하다"], ["impair", "손상시키다"], ["strew", "뿌리다"], ["propel", "추진하다"],
+        ["steer", "조종하다"], ["set forth", "설명하다"], ["envision", "구상하다"], ["instruct", "지시하다"],
+        ["broaden", "넓히다"], ["expire", "만료되다"], ["settle", "해결하다"]
+    ];
+
+    let quizList = [];
+    let currentIndex = 0;
+    let score = 0;
+    let lives = 3;
+    const cats = ["🐱", "😸", "😻", "😼", "😽", "🐈", "🦁", "🐯", "🐾", "🧶"];
+
+    function startGame() {
+        quizList = [...rawData].sort(() => Math.random() - 0.5);
+        score = 0;
+        lives = 3;
+        currentIndex = 0;
+        showScreen('game-screen');
+        updateStatus();
+        loadWord();
+    }
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function updateStatus() {
+        document.getElementById('lives-display').innerText = "❤️".repeat(lives);
+        document.getElementById('score-display').innerText = score;
+        const catContainer = document.getElementById('cat-collection');
+        catContainer.innerHTML = "";
+        const catCount = Math.floor(score / 10);
+        for(let i=0; i < catCount; i++) {
+            catContainer.innerHTML += cats[i % cats.length];
+        }
+    }
+
+    function loadWord() {
+        if (currentIndex >= quizList.length) {
+            gameOver("축하합니다! 모든 단어를 정복하셨습니다!");
+            return;
+        }
+        document.getElementById('word-display').innerText = quizList[currentIndex][0];
+        const input = document.getElementById('answer-input');
+        input.value = '';
+        input.focus();
+    }
+
+    function checkAnswer() {
+        const input = document.getElementById('answer-input');
+        const userAnswer = input.value.trim();
+        const feedback = document.getElementById('feedback');
+        
+        if (userAnswer === "") return;
+
+        const correctAnswer = quizList[currentIndex][1];
+
+        if (correctAnswer.includes(userAnswer) && userAnswer.length >= 1) {
+            feedback.innerText = "정답입니다! 🐱";
+            feedback.className = "correct";
+            score++;
+            currentIndex++;
+            updateStatus();
+            setTimeout(loadWord, 600);
+        } else {
+            lives--;
+            feedback.innerText = `땡! 정답: ${correctAnswer}`;
+            feedback.className = "wrong";
+            updateStatus();
+            
+            if (lives <= 0) {
+                setTimeout(() => gameOver(`게임 종료! 총 ${score}개를 맞히셨습니다.`), 1000);
+            } else {
+                input.value = '';
+            }
+        }
+    }
+
+    function gameOver(msg) {
+        document.getElementById('final-result').innerText = msg;
+        showScreen('over-screen');
+    }
+
+    document.getElementById('answer-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') checkAnswer();
+    });
+</script>
+
+</body>
+</html>
